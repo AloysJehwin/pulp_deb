@@ -348,17 +348,16 @@ def handle_duplicate_releases(new_version):
     distribution value stays the same. If content is now copied from newer versions to older
     versions, the new release will be marked for copying but will clash with the value from the
     base-version.
+
+    Only releases that are still in the new version count as duplicates. If the old release was
+    removed in this version (e.g. a mirror sync after a point release), the new one is kept.
     """
     release_qs_added = new_version.added(base_version=new_version.base_version).filter(
         pulp_type="deb.release"
     )
-    if new_version.base_version:
-        release_qs_existing = new_version.base_version.content.filter(pulp_type="deb.release")
-    else:
-        try:
-            release_qs_existing = new_version.previous().content.filter(pulp_type="deb.release")
-        except new_version.DoesNotExist:
-            release_qs_existing = Release.objects.none()
+    release_qs_existing = new_version.content.filter(pulp_type="deb.release").exclude(
+        pk__in=release_qs_added
+    )
 
     if not release_qs_added.count():
         # let's assume the previous version is valid

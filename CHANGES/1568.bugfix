@@ -1,0 +1,1 @@
+Fixed a sync dropping the new Release, which made the publication fall back to `Origin: Pulp 3`, when the upstream Release changed but kept its distribution (e.g. after a Debian point release).

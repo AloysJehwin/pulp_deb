@@ -138,3 +138,38 @@ class TestRepositoryFunctions(TestCase):
             handle_duplicate_releases(version)
             self.assertEqual(1, version.content.count())
             self.assertEqual(rel1.pk, version.content[0].pk)
+
+    def test_handle_duplicate_releases_keeps_replacing_release(self):
+        """A release replacing one with the same distribution is kept, e.g. on a mirror sync."""
+        repo = AptRepository.objects.create(name="dummy")
+        self.addCleanup(repo.delete)
+        old_rel = Release.objects.create(
+            distribution="trixie",
+            codename="trixie",
+            suite="stable",
+            version="13.7",
+            origin="Debian",
+            label="Debian",
+        )
+        new_rel = Release.objects.create(
+            distribution="trixie",
+            codename="trixie",
+            suite="stable",
+            version="13.8",
+            origin="Debian",
+            label="Debian",
+        )
+
+        with repo.new_version() as version:
+            version.add_content(Release.objects.filter(pk=old_rel.pk))
+
+        with repo.new_version() as version:
+            version.remove_content(Release.objects.filter(pk=old_rel.pk))
+            version.add_content(Release.objects.filter(pk=new_rel.pk))
+
+            handle_duplicate_releases(version)
+            self.assertEqual([new_rel.pk], list(version.content.values_list("pk", flat=True)))
+
+        self.assertEqual(
+            [new_rel.pk], list(repo.latest_version().content.values_list("pk", flat=True))
+        )
